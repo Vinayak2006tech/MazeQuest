@@ -1,0 +1,174 @@
+/* ==========================================================================
+   MazeQuest Design System — CSS Variables & Visual Utilities
+   Derived directly from Stitch DESIGN.md (High-Contrast Light Sci-Fi)
+   ========================================================================== */
+
+:root {
+  /* Surface & Canvas Colors */
+  --mq-bg-primary: #f8fafc;
+  --mq-bg-secondary: #f1f5f9;
+  --mq-surface-card: #ffffff;
+  --mq-surface-border: rgba(15, 23, 42, 0.1);
+
+  /* Brand & Accent Colors */
+  --mq-primary: #006c49;
+  --mq-primary-container: #10b981;
+  --mq-primary-hover: #059669;
+  --mq-primary-text-dark: #064e3b;
+  --mq-secondary: #712ae2;
+  --mq-secondary-container: #8a4cfc;
+
+  /* Semantic & Status Colors */
+  --mq-error: #ba1a1a;
+  --mq-danger: #e11d48;
+  --mq-warning: #d97706;
+  --mq-info: #0284c7;
+
+  /* Typography Colors */
+  --mq-text-primary: #0f172a;
+  --mq-text-secondary: #475569;
+  --mq-text-muted: #64748b;
+
+  /* Elevation & Focus Rings */
+  --mq-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --mq-ring-primary: 0 0 0 3px rgba(16, 185, 129, 0.2);
+  --mq-ring-secondary: 0 0 0 3px rgba(124, 58, 237, 0.2);
+
+  /* Border Radii */
+  --mq-radius-card: 0.75rem; /* 12px */
+  --mq-radius-chip: 0.5rem;  /* 8px */
+}
+
+/* Material Symbols Outlined baseline */
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  user-select: none;
+}
+
+/* Full-page MazeQuest artwork background used across all 10 pages
+   with a light frosted veil so high-contrast Stitch typography stays legible */
+.sci-fi-grid {
+  background-color: var(--mq-bg-primary);
+  background-image:
+    linear-gradient(
+      rgba(248, 250, 252, 0.72),
+      rgba(248, 250, 252, 0.78)
+    ),
+    url('/maze-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* Emerald & Purple ambient glow effects */
+.neon-glow-green {
+  box-shadow: 0 4px 14px rgba(0, 108, 73, 0.28);
+}
+
+.neon-glow-green:hover {
+  box-shadow: 0 6px 20px rgba(0, 108, 73, 0.38);
+}
+
+.neon-glow-purple {
+  box-shadow: 0 4px 14px rgba(113, 42, 226, 0.28);
+}
+
+.glow-green {
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.12);
+}
+
+.glow-green:hover {
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.22);
+}
+
+.glow-purple {
+  box-shadow: 0 4px 16px rgba(113, 42, 226, 0.12);
+}
+
+.glow-purple:hover {
+  box-shadow: 0 8px 24px rgba(113, 42, 226, 0.22);
+}
+
+/* 3D Isometric Maze Preview on LandingPage */
+.iso-maze-container {
+  perspective: 1000px;
+}
+
+.iso-maze-plane {
+  transform: rotateX(55deg) rotateZ(-45deg);
+  transform-style: preserve-3d;
+}
+
+/* Animated pulsing dots & maze energy lines */
+@keyframes pulse-dot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.85;
+  }
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulsePath {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.animate-maze-pulse {
+  animation: pulsePath 4s ease-in-out infinite;
+}
+
+.animate-maze-pulse-delayed {
+  animation: pulsePath 5s ease-in-out 1.5s infinite;
+}
+
+/* Leaderboard podium accents */
+.gold-glow {
+  box-shadow:
+    0 10px 25px -5px rgba(217, 119, 6, 0.15),
+    0 4px 10px -2px rgba(217, 119, 6, 0.1);
+  border-color: rgba(217, 119, 6, 0.5);
+}
+
+.gold-ring {
+  box-shadow: 0 0 12px rgba(217, 119, 6, 0.3);
+  border-color: #d97706;
+}
+
+.gold-text {
+  color: #b45309;
+}
+
+.silver-ring {
+  border-color: #94a3b8;
+}
+
+.bronze-ring {
+  border-color: #b45309;
+}
+
+/* Slim custom scrollbar for lobby chat & tables */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.15);
+  border-radius: 9999px;
+}

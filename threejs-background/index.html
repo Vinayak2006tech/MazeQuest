@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MazeQuest — Real-Time Multiplayer Maze Escape</title>
+
+    <!-- Only Three.js from CDN (no other external libraries) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+      /* =====================================================================
+         Base Reset & Theme Variables
+         ===================================================================== */
+      :root {
+        --bg-dark: #070b14;
+        --neon-green: #39ff8b;
+        --ai-purple: #8b5cf6;
+        --gold-exit: #facc15;
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+        --glass-bg: rgba(15, 23, 42, 0.58);
+        --glass-border: rgba(255, 255, 255, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background-color: var(--bg-dark);
+        color: var(--text-main);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+        min-height: 100vh;
+        overflow-x: hidden;
+        line-height: 1.6;
+      }
+
+      /* Full-screen Three.js background canvas fixed behind page content */
+      #maze-bg {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      /* =====================================================================
+         Navbar (Dark Glassmorphism)
+         ===================================================================== */
+      .navbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(7, 11, 20, 0.72);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--glass-border);
+      }
+
+      .nav-inner {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 1rem 1.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 1.35rem;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: var(--text-main);
+        text-decoration: none;
+      }
+
+      .logo-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--neon-green);
+        box-shadow: 0 0 12px var(--neon-green);
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 1.75rem;
+        list-style: none;
+      }
+
+      .nav-links a {
+        color: var(--text-muted);
+        text-decoration: none;
+        font-size: 0.95rem;
+        font-weight: 600;
+        transition: color 0.2s ease;
+      }
+
+      .nav-links a:hover {
+        color: var(--neon-green);
+      }
+
+      /* =====================================================================
+         Hero Section & Dark Glassmorphism Cards
+         ===================================================================== */
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 4rem 1.5rem 5rem;
+      }
+
+      .hero-card {
+        max-width: 680px;
+        background: var(--glass-bg);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid var(--glass-border);
+        border-radius: 20px;
+        padding: 2.5rem;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.35rem 0.85rem;
+        border-radius: 999px;
+        background: rgba(57, 255, 139, 0.12);
+        border: 1px solid rgba(57, 255, 139, 0.35);
+        color: var(--neon-green);
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        margin-bottom: 1.25rem;
+      }
+
+      .hero-title {
+        font-size: clamp(2rem, 5vw, 3.25rem);
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: 0.02em;
+        margin-bottom: 1rem;
+      }
+
+      .hero-subtitle {
+        color: var(--text-muted);
+        font-size: 1.1rem;
+        margin-bottom: 2rem;
+        max-width: 560px;
+      }
+
+      .btn-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.85rem 1.75rem;
+        border-radius: 12px;
+        font-size: 0.98rem;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+        transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease;
+      }
+
+      .btn-primary {
+        background: var(--neon-green);
+        color: #052e16;
+        box-shadow: 0 0 20px rgba(57, 255, 139, 0.4);
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 0 28px rgba(57, 255, 139, 0.65);
+      }
+
+      .btn-secondary {
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text-main);
+        border: 1px solid var(--glass-border);
+      }
+
+      .btn-secondary:hover {
+        border-color: var(--neon-green);
+        color: var(--neon-green);
+      }
+
+      /* Feature Cards Grid */
+      .features-grid {
+        margin-top: 3rem;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1.25rem;
+      }
+
+      .glass-card {
+        background: var(--glass-bg);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
+        padding: 1.5rem;
+      }
+
+      .glass-card h3 {
+        font-size: 1.1rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .glass-card p {
+        font-size: 0.92rem;
+        color: var(--text-muted);
+      }
+
+      .dot-green {
+        color: var(--neon-green);
+      }
+
+      .dot-purple {
+        color: var(--ai-purple);
+      }
+
+      .dot-gold {
+        color: var(--gold-exit);
+      }
+
+      /* Responsive adjustments for tablet & mobile */
+      @media (max-width: 768px) {
+        .nav-inner {
+          flex-wrap: wrap;
+        }
+        .nav-links {
+          gap: 1rem;
+          font-size: 0.88rem;
+        }
+        .hero-card {
+          padding: 1.75rem;
+        }
+        .features-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Full-screen Three.js background canvas -->
+    <canvas id="maze-bg" aria-hidden="true"></canvas>
+
+    <!-- Website Navigation -->
+    <header class="navbar">
+      <div class="nav-inner">
+        <a href="#" class="logo">
+          <span class="logo-dot"></span>
+          <span>MazeQuest</span>
+        </a>
+        <ul class="nav-links">
+          <li><a href="#">Home</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#leaderboard">Leaderboard</a></li>
+          <li><a href="#login">Login</a></li>
+        </ul>
+      </div>
+    </header>
+
+    <!-- Main Hero & Feature Content -->
+    <main class="container">
+      <section class="hero-card">
+        <div class="badge">Real-Time Tactical Escape</div>
+        <h1 class="hero-title">Find the exit. Beat the bot.</h1>
+        <p class="hero-subtitle">
+          Race real players and an AI opponent through glowing mazes in real time.
+        </p>
+        <div class="btn-group">
+          <a href="#" class="btn btn-primary">Play Now</a>
+          <a href="#features" class="btn btn-secondary">Watch Demo</a>
+        </div>
+      </section>
+
+      <section id="features" class="features-grid">
+        <article class="glass-card">
+          <h3><span class="dot-green">●</span> Real-Time Runner</h3>
+          <p>Navigate procedural 3D corridors with low-latency multiplayer synchronization.</p>
+        </article>
+        <article class="glass-card">
+          <h3><span class="dot-purple">●</span> A* AI Opponent</h3>
+          <p>Outsmart an autonomous purple hunter calculating shortest paths in real time.</p>
+        </article>
+        <article class="glass-card">
+          <h3><span class="dot-gold">●</span> Golden Exit Portal</h3>
+          <p>Reach the corner beacon first to lock in your fastest escape score.</p>
+        </article>
+      </section>
+    </main>
+
+    <script>
+      // =====================================================================
+      // 1. Scene, Camera & Renderer Setup
+      // =====================================================================
+      const canvas = document.getElementById('maze-bg');
+      const scene = new THREE.Scene();
+
+      // Dark navy background + exponential fog for depth
+      scene.background = new THREE.Color(0x070b14);
+      scene.fog = new THREE.FogExp2(0x070b14, 0.042);
+
+      // Perspective camera positioned for an isometric-style view of the maze
+      const camera = new THREE.PerspectiveCamera(
+        45,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        100
+      );
+
+      // Lightweight WebGLRenderer (no shadows, capped pixel ratio at 1.5)
+      const renderer = new THREE.WebGLRenderer({
+        canvas: canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      // =====================================================================
+      // 2. Basic Lighting (Ambient + Directional)
+      // =====================================================================
+      const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.55);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
+      dirLight.position.set(10, 18, 12);
+      scene.add(dirLight);
+
+      // =====================================================================
+      // 3. Build a Compact 10x10 Maze Using BoxGeometry
+      //    1 = wall block, 0 = open path
+      // =====================================================================
+      const mazeGrid = [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        [1, 0, 1, 0, 1, 0, 1, 1, 0, 1],
+        [1, 0, 1, 0, 0, 0, 0, 1, 0, 1],
+        [1, 0, 1, 1, 1, 1, 0, 1, 0, 1],
+        [1, 0, 0, 0, 0, 1, 0, 0, 0, 1],
+        [1, 1, 1, 1, 0, 1, 1, 1, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 1, 0, 1],
+        [1, 0, 1, 1, 1, 1, 0, 0, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      ];
+
+      const gridSize = mazeGrid.length;
+      const cellSize = 1.6;
+      const offset = (gridSize * cellSize) / 2 - cellSize / 2;
+
+      // Helper to convert (row, col) grid indices into 3D world coordinates
+      function gridToWorld(row, col, y = 0) {
+        return new THREE.Vector3(col * cellSize - offset, y, row * cellSize - offset);
+      }
+
+      // Subtle floor plane under the maze
+      const floorGeo = new THREE.PlaneGeometry(gridSize * cellSize, gridSize * cellSize);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x0b1222,
+        roughness: 0.9,
+        metalness: 0.1,
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
+
+      // Shared geometries & materials for walls and neon edge highlights
+      const wallGeo = new THREE.BoxGeometry(cellSize, 1.1, cellSize);
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: 0x1b2338,
+        roughness: 0.75,
+        metalness: 0.2,
+      });
+
+      const edgeGeo = new THREE.BoxGeometry(cellSize * 0.96, 0.05, cellSize * 0.96);
+      const edgeMat = new THREE.MeshBasicMaterial({ color: 0x39ff8b });
+
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          if (mazeGrid[r][c] === 1) {
+            const pos = gridToWorld(r, c, 0.55);
+
+            // Main wall block
+            const wall = new THREE.Mesh(wallGeo, wallMat);
+            wall.position.copy(pos);
+            scene.add(wall);
+
+            // Thin neon green highlight strip on top of each wall
+            const edge = new THREE.Mesh(edgeGeo, edgeMat);
+            edge.position.set(pos.x, 1.12, pos.z);
+            scene.add(edge);
+          }
+        }
+      }
+
+      // =====================================================================
+      // 4. Player Sphere, AI Bot Sphere & Golden Exit Portal + PointLights
+      // =====================================================================
+      const sphereGeo = new THREE.SphereGeometry(0.36, 16, 16);
+
+      // Player (Neon Green #39FF8B)
+      const playerMat = new THREE.MeshBasicMaterial({ color: 0x39ff8b });
+      const playerMesh = new THREE.Mesh(sphereGeo, playerMat);
+      const playerLight = new THREE.PointLight(0x39ff8b, 1.6, 6);
+      playerMesh.add(playerLight);
+      scene.add(playerMesh);
+
+      // AI Bot (Electric Purple #8B5CF6)
+      const botMat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6 });
+      const botMesh = new THREE.Mesh(sphereGeo, botMat);
+      const botLight = new THREE.PointLight(0x8b5cf6, 1.6, 6);
+      botMesh.add(botLight);
+      scene.add(botMesh);
+
+      // Golden Exit Portal at corner (row 8, col 8)
+      const exitGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.14, 18);
+      const exitMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      const exitMesh = new THREE.Mesh(exitGeo, exitMat);
+      exitMesh.position.copy(gridToWorld(8, 8, 0.08));
+      const exitLight = new THREE.PointLight(0xfacc15, 2.0, 7);
+      exitLight.position.set(0, 0.6, 0);
+      exitMesh.add(exitLight);
+      scene.add(exitMesh);
+
+      // =====================================================================
+      // 5. Predefined Paths for Player & AI Bot
+      // =====================================================================
+      const playerPath = [
+        [1, 1], [1, 2], [1, 3], [2, 3], [3, 3],
+        [3, 4], [3, 5], [3, 6], [4, 6], [5, 6],
+        [5, 7], [5, 8], [6, 8], [7, 8], [8, 8],
+        [7, 8], [6, 8], [5, 8], [5, 7], [5, 6],
+        [4, 6], [3, 6], [3, 5], [3, 4], [3, 3],
+        [2, 3], [1, 3], [1, 2],
+      ];
+
+      const botPath = [
+        [1, 8], [2, 8], [3, 8], [4, 8], [5, 8],
+        [5, 7], [5, 6], [3, 6], [3, 5], [3, 4],
+        [3, 3], [2, 3], [1, 3], [1, 2], [1, 1],
+        [2, 1], [3, 1], [4, 1], [5, 1], [5, 2],
+        [5, 3], [5, 4], [6, 4], [7, 4], [7, 5],
+        [7, 6], [8, 6], [8, 7], [8, 8], [8, 7],
+        [8, 6], [7, 6], [7, 5], [7, 4], [6, 4],
+        [5, 4], [5, 3], [5, 2], [5, 1], [4, 1],
+        [3, 1], [2, 1], [1, 1], [1, 2], [1, 3],
+        [2, 3], [3, 3], [3, 4], [3, 5], [3, 6],
+        [5, 6], [5, 7], [5, 8], [4, 8], [3, 8], [2, 8],
+      ];
+
+      // Helper to smoothly interpolate a mesh along a list of [row, col] waypoints
+      function moveAlongPath(mesh, path, progress, yHeight) {
+        const total = path.length;
+        const scaled = (progress % 1) * total;
+        const idx = Math.floor(scaled);
+        const nextIdx = (idx + 1) % total;
+        const frac = scaled - idx;
+
+        const from = gridToWorld(path[idx][0], path[idx][1], yHeight);
+        const to = gridToWorld(path[nextIdx][0], path[nextIdx][1], yHeight);
+        mesh.position.lerpVectors(from, to, frac);
+      }
+
+      // =====================================================================
+      // 6. Animation Loop (Camera Orbit ~60s per rotation + Entity Movement)
+      // =====================================================================
+      const clock = new THREE.Clock();
+      const orbitRadius = 15.5;
+      const orbitHeight = 11.5;
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        const elapsed = clock.getElapsedTime();
+
+        // One full camera rotation every 60 seconds
+        const angle = (elapsed / 60) * Math.PI * 2 + Math.PI / 4;
+        camera.position.x = Math.cos(angle) * orbitRadius;
+        camera.position.z = Math.sin(angle) * orbitRadius;
+        camera.position.y = orbitHeight;
+        camera.lookAt(0, 0, 0);
+
+        // Move player slowly & AI bot slightly faster along their paths
+        const bobPlayer = 0.42 + Math.sin(elapsed * 3) * 0.05;
+        const bobBot = 0.42 + Math.cos(elapsed * 3.5) * 0.05;
+        moveAlongPath(playerMesh, playerPath, elapsed * 0.045, bobPlayer);
+        moveAlongPath(botMesh, botPath, elapsed * 0.062, bobBot);
+
+        // Gentle pulse on the golden exit portal
+        const portalScale = 1 + Math.sin(elapsed * 3) * 0.08;
+        exitMesh.scale.set(portalScale, 1, portalScale);
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+
+      // =====================================================================
+      // 7. Handle Browser Resize Properly
+      // =====================================================================
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    </script>
+  </body>
+</html>
