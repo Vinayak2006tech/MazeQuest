@@ -28,15 +28,17 @@ const PORT = process.env.PORT || 5001;
 // 3. Security & parsing middleware
 app.use(helmet());
 
-// Allow CLIENT_URL plus local Vite fallback ports (5173, 5174, 5175) during development
+// Allow CLIENT_URL (without trailing slash), Vercel deployment, plus local Vite dev ports
+const clientUrl = (process.env.CLIENT_URL || '').replace(/\/+$/, '');
 const allowedOrigins = [
-  process.env.CLIENT_URL || 'http://localhost:5173',
+  clientUrl,
+  'https://maze-quest-ten.vercel.app',
   'http://localhost:5173',
   'http://localhost:5174',
   'http://localhost:5175',
   'http://127.0.0.1:5173',
   'http://127.0.0.1:5174',
-];
+].filter(Boolean);
 
 app.use(
   cors({
