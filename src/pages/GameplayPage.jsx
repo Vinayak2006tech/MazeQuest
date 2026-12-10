@@ -1,20 +1,53 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import PlayerMarker from '../components/PlayerMarker';
 import Button from '../components/Button';
 import { recordUserMatch } from '../utils/auth';
 
-const MAZE_SIZE = 21; // Dense 21x21 tactical labyrinth for Extreme Hard mode
-const START_POS = { r: 1, c: 1 };
-const BOT_START_POS = { r: 1, c: MAZE_SIZE - 2 };
-const EXIT_POS = { r: MAZE_SIZE - 2, c: MAZE_SIZE - 2 };
+/**
+ * Difficulty presets so players can enjoy Easy, Medium, Hard, or Nightmare levels
+ * instead of every match being forced into Nightmare/Extreme Hard.
+ */
+const DIFFICULTY_CONFIG = {
+  Easy: {
+    size: 11,
+    seconds: 120,
+    botSpeedMs: 900,
+    fogRadius: null, // Full visibility
+    badgeClass: 'bg-emerald-50 text-primary border-emerald-200',
+    label: 'EASY • FULL VISION',
+  },
+  Medium: {
+    size: 15,
+    seconds: 90,
+    botSpeedMs: 600,
+    fogRadius: null, // Full visibility
+    badgeClass: 'bg-sky-50 text-info border-sky-200',
+    label: 'MEDIUM • STANDARD',
+  },
+  Hard: {
+    size: 17,
+    seconds: 75,
+    botSpeedMs: 450,
+    fogRadius: 5, // Wide 5-cell fog vision
+    badgeClass: 'bg-purple-50 text-secondary border-purple-200',
+    label: 'HARD • 5-CELL FOG',
+  },
+  Nightmare: {
+    size: 21,
+    seconds: 60,
+    botSpeedMs: 340,
+    fogRadius: 3, // Tight 3-cell fog vision
+    badgeClass: 'bg-red-50 text-error border-red-200',
+    label: 'NIGHTMARE • 3-CELL FOG',
+  },
+};
 
 /**
- * Generates a solvable 21x21 maze using iterative recursive backtracking.
- * 0 = open corridor, 1 = wall, 2 = exit
+ * Generates a solvable odd-dimension maze using iterative recursive backtracking.
  */
-function generateExtremeMaze(size) {
+function generateMaze(size) {
   const grid = Array.from({ length: size }, () => Array(size).fill(1));
   const stack = [[1, 1]];
   grid[1][1] = 0;
@@ -28,7 +61,6 @@ function generateExtremeMaze(size) {
 
   while (stack.length > 0) {
     const [r, c] = stack[stack.length - 1];
-    // Shuffle directions for unpredictable corridors and dead ends
     const shuffled = [...dirs].sort(() => Math.random() - 0.5);
     let carved = false;
 
@@ -46,16 +78,15 @@ function generateExtremeMaze(size) {
     if (!carved) stack.pop();
   }
 
-  // Ensure bot start corner and exit are open
-  grid[BOT_START_POS.r][BOT_START_POS.c] = 0;
-  grid[BOT_START_POS.r][BOT_START_POS.c - 1] = 0;
-  grid[EXIT_POS.r][EXIT_POS.c] = 2;
+  // Open bot start corner & exit
+  grid[1][size - 2] = 0;
+  grid[1][size - 3] = 0;
+  grid[size - 2][size - 2] = 2;
   return grid;
 }
 
 /**
- * Finds the shortest path from `start` to `goal` using BFS (optimal on unweighted grid).
- * Used by the Extreme Hard AI Bot to race relentlessly toward the exit.
+ * Finds the shortest path from `start` to `goal` using BFS.
  */
 function findShortestPath(grid, start, goal) {
   const queue = [[start]];
@@ -92,33 +123,50 @@ function findShortestPath(grid, start, goal) {
 
 /**
  * GameplayPage (Route: "/game" or "/play")
- * EXTREME HARD MODE:
- * - 21x21 procedural maze with dense dead ends
- * - Fog of War (3-cell vision radius around your runner)
- * - Optimal pathfinding AI Bot moving every 340ms
- * - 60-second countdown timer
+ * Scales maze size, AI bot speed, timer, and Fog of War by selected difficulty.
  */
 export default function GameplayPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const initialDiff = DIFFICULTY_CONFIG[location.state?.difficulty]
+    ? location.state.difficulty
+    : 'Medium';
 
-  const mazeGrid = useMemo(() => generateExtremeMaze(MAZE_SIZE), []);
+  const [difficulty, setDifficulty] = useState(initialDiff);
+  const config = DIFFICULTY_CONFIG[difficulty];
+
+  const startPos = useMemo(() => ({ r: 1, c: 1 }), []);
+  const botStartPos = useMemo(() => ({ r: 1, c: config.size - 2 }), [config.size]);
+  const exitPos = useMemo(() => ({ r: config.size - 2, c: config.size - 2 }), [config.size]);
+
+  const mazeGrid = useMemo(() => generateMaze(config.size), [config.size]);
   const botPath = useMemo(
-    () => findShortestPath(mazeGrid, BOT_START_POS, EXIT_POS),
-    [mazeGrid]
+    () => findShortestPath(mazeGrid, botStartPos, exitPos),
+    [mazeGrid, botStartPos, exitPos]
   );
 
-  const [playerPos, setPlayerPos] = useState(START_POS);
+  const [playerPos, setPlayerPos] = useState(startPos);
   const [botStepIndex, setBotStepIndex] = useState(0);
   const [moves, setMoves] = useState(0);
-  const [secondsLeft, setSecondsLeft] = useState(60);
+  const [secondsLeft, setSecondsLeft] = useState(config.seconds);
   const [matchOver, setMatchOver] = useState(false);
   const [statusMessage, setStatusMessage] = useState(
-    'EXTREME HARD: Fog of War active! Beat the A* Bot to (19,19) in 60s!'
+    `${difficulty} Mode: Reach the EXIT before the AI Bot!`
   );
 
-  const botPos = botPath[Math.min(botStepIndex, botPath.length - 1)] || BOT_START_POS;
+  // Reset match state whenever difficulty changes
+  useEffect(() => {
+    setPlayerPos({ r: 1, c: 1 });
+    setBotStepIndex(0);
+    setMoves(0);
+    setSecondsLeft(config.seconds);
+    setMatchOver(false);
+    setStatusMessage(`${difficulty} Mode: Reach the EXIT before the AI Bot!`);
+  }, [difficulty, config.seconds]);
 
-  // 60-second high-pressure countdown timer
+  const botPos = botPath[Math.min(botStepIndex, botPath.length - 1)] || botStartPos;
+
+  // Countdown timer
   useEffect(() => {
     if (matchOver) return undefined;
     const timer = setInterval(() => {
@@ -127,7 +175,11 @@ export default function GameplayPage() {
           clearInterval(timer);
           setMatchOver(true);
           setStatusMessage('TIME EXPIRED! Sector locked down.');
-          recordUserMatch({ won: false, elapsedSeconds: 60 });
+          recordUserMatch({
+            won: false,
+            elapsedSeconds: config.seconds,
+            size: `${config.size}×${config.size}`,
+          });
           setTimeout(
             () => navigate('/result', { state: { outcome: 'loss', moves, timeLeft: 0 } }),
             600
@@ -138,9 +190,9 @@ export default function GameplayPage() {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [matchOver, moves, navigate]);
+  }, [config.seconds, config.size, matchOver, moves, navigate]);
 
-  // Relentless AI Bot advancing along its shortest path every 340ms
+  // AI Bot movement scaled by difficulty
   useEffect(() => {
     if (matchOver) return undefined;
     const botTimer = setInterval(() => {
@@ -150,7 +202,11 @@ export default function GameplayPage() {
           clearInterval(botTimer);
           setMatchOver(true);
           setStatusMessage('DEFEAT! The AI Bot escaped first!');
-          recordUserMatch({ won: false, elapsedSeconds: Math.max(1, 60 - secondsLeft) });
+          recordUserMatch({
+            won: false,
+            elapsedSeconds: Math.max(1, config.seconds - secondsLeft),
+            size: `${config.size}×${config.size}`,
+          });
           setTimeout(
             () =>
               navigate('/result', {
@@ -162,11 +218,19 @@ export default function GameplayPage() {
         }
         return next;
       });
-    }, 340);
+    }, config.botSpeedMs);
     return () => clearInterval(botTimer);
-  }, [botPath.length, matchOver, moves, navigate, secondsLeft]);
+  }, [
+    botPath.length,
+    config.botSpeedMs,
+    config.seconds,
+    config.size,
+    matchOver,
+    moves,
+    navigate,
+    secondsLeft,
+  ]);
 
-  // Move player with wall collision & exit detection
   const movePlayer = useCallback(
     (dr, dc) => {
       if (matchOver) return;
@@ -184,7 +248,11 @@ export default function GameplayPage() {
         if (mazeGrid[nr][nc] === 2) {
           setMatchOver(true);
           setStatusMessage('VICTORY! You escaped before the AI Bot!');
-          recordUserMatch({ won: true, elapsedSeconds: Math.max(1, 60 - secondsLeft) });
+          recordUserMatch({
+            won: true,
+            elapsedSeconds: Math.max(1, config.seconds - secondsLeft),
+            size: `${config.size}×${config.size}`,
+          });
           setTimeout(
             () =>
               navigate('/result', {
@@ -196,7 +264,7 @@ export default function GameplayPage() {
         return { r: nr, c: nc };
       });
     },
-    [matchOver, mazeGrid, moves, navigate, secondsLeft]
+    [config.seconds, config.size, matchOver, mazeGrid, moves, navigate, secondsLeft]
   );
 
   // Keyboard controls (WASD & Arrow Keys)
@@ -232,19 +300,41 @@ export default function GameplayPage() {
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
         {/* Top Match HUD Bar */}
         <section className="bg-white border border-slate-200 rounded-xl px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="px-2.5 py-1 rounded-lg bg-red-50 text-error border border-red-200 font-label-sm text-label-sm">
-              EXTREME HARD
+          <div className="flex items-center gap-3 flex-wrap">
+            <span
+              className={`px-2.5 py-1 rounded-lg border font-label-sm text-label-sm ${config.badgeClass}`}
+            >
+              {config.label}
             </span>
             <div>
               <h1 className="font-headline-sm text-headline-sm text-[#0F172A]">
-                Sector 9X • 21×21 Fog Labyrinth
+                {config.size}×{config.size} Maze Arena
               </h1>
               <p className="font-body-sm text-body-sm text-[#475569]">{statusMessage}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Quick Difficulty Switcher */}
+            <div className="inline-flex rounded-xl bg-[#F1F5F9] p-1 border border-slate-200">
+              {Object.keys(DIFFICULTY_CONFIG).map((diff) => (
+                <button
+                  key={diff}
+                  type="button"
+                  onClick={() => setDifficulty(diff)}
+                  className={`px-2.5 py-1 rounded-lg font-label-sm text-label-sm transition-colors ${
+                    difficulty === diff
+                      ? diff === 'Nightmare'
+                        ? 'bg-error text-white'
+                        : 'bg-primary text-white'
+                      : 'text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {diff}
+                </button>
+              ))}
+            </div>
+
             <div className="px-4 py-2 rounded-xl bg-[#F8FAFC] border border-slate-200 text-center">
               <span className="block font-label-sm text-label-sm text-[#64748B]">TIME LEFT</span>
               <span
@@ -264,7 +354,7 @@ export default function GameplayPage() {
 
         {/* 12-Column Gameplay Viewport */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left 8 Columns: Interactive 21x21 Fog-of-War Maze */}
+          {/* Left 8 Columns: Interactive Maze */}
           <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-4 sm:p-6 shadow-sm flex flex-col items-center gap-5">
             <div className="w-full flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-3 font-label-sm text-label-sm">
@@ -272,21 +362,28 @@ export default function GameplayPage() {
                   <PlayerMarker type="player" size="sm" pulse={false} /> You
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-secondary">
-                  <PlayerMarker type="bot" size="sm" pulse={false} /> A* Hunter Bot
+                  <PlayerMarker type="bot" size="sm" pulse={false} /> AI Bot
                 </span>
-                <span className="px-2 py-0.5 rounded bg-slate-100 text-[#475569] border border-slate-200">
-                  FOG OF WAR: 3-CELL RADIUS
-                </span>
+                {config.fogRadius ? (
+                  <span className="px-2 py-0.5 rounded bg-slate-100 text-[#475569] border border-slate-200">
+                    FOG: {config.fogRadius}-CELL RADIUS
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-primary border border-emerald-200">
+                    FULL VISIBILITY
+                  </span>
+                )}
               </div>
               <span className="font-label-md text-label-md text-[#475569]">
                 WASD / Arrow Keys
               </span>
             </div>
 
-            {/* 21x21 Maze Grid */}
             <div
-              className="w-full max-w-[560px] aspect-square bg-slate-900 border-2 border-slate-300 rounded-xl p-2 grid gap-0.5 shadow-inner"
-              style={{ gridTemplateColumns: `repeat(${MAZE_SIZE}, minmax(0, 1fr))` }}
+              className={`w-full max-w-[560px] aspect-square border-2 border-slate-300 rounded-xl p-2 grid gap-0.5 shadow-inner ${
+                config.fogRadius ? 'bg-slate-900' : 'bg-[#F1F5F9]'
+              }`}
+              style={{ gridTemplateColumns: `repeat(${config.size}, minmax(0, 1fr))` }}
             >
               {mazeGrid.map((row, rIdx) =>
                 row.map((cell, cIdx) => {
@@ -295,12 +392,11 @@ export default function GameplayPage() {
                   const isExit = cell === 2;
                   const isWall = cell === 1;
 
-                  // Fog of War: visible within 3 cells of player, or the exit beacon
                   const dist = Math.max(
                     Math.abs(rIdx - playerPos.r),
                     Math.abs(cIdx - playerPos.c)
                   );
-                  const isVisible = dist <= 3;
+                  const isVisible = !config.fogRadius || dist <= config.fogRadius;
 
                   if (!isVisible && !isExit) {
                     return (
@@ -323,7 +419,7 @@ export default function GameplayPage() {
                       }`}
                     >
                       {isExit && !isPlayer && !isBot && (
-                        <span className="font-label-sm text-[7px] sm:text-[8px] font-bold text-primary">
+                        <span className="font-label-sm text-[7px] sm:text-[9px] font-bold text-primary">
                           EXIT
                         </span>
                       )}
@@ -376,27 +472,36 @@ export default function GameplayPage() {
             </div>
           </div>
 
-          {/* Right 4 Columns: Local Radar Minimap & Live Telemetry */}
+          {/* Right 4 Columns: Radar Minimap & Live Telemetry */}
           <aside className="lg:col-span-4 flex flex-col gap-4">
             <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-headline-sm text-headline-sm text-[#0F172A]">
-                  Local Radar (Fog)
+                  Tactical Radar
                 </h2>
-                <span className="font-label-sm text-label-sm text-error">JAMMED</span>
+                <span
+                  className={`font-label-sm text-label-sm ${
+                    config.fogRadius ? 'text-error' : 'text-primary'
+                  }`}
+                >
+                  {config.fogRadius ? 'FOG ACTIVE' : 'CLEAR'}
+                </span>
               </div>
               <div
-                className="w-full aspect-square max-w-[220px] mx-auto bg-slate-900 border border-slate-200 rounded-xl p-1.5 grid gap-px"
-                style={{ gridTemplateColumns: `repeat(${MAZE_SIZE}, minmax(0, 1fr))` }}
+                className={`w-full aspect-square max-w-[220px] mx-auto border border-slate-200 rounded-xl p-1.5 grid gap-px ${
+                  config.fogRadius ? 'bg-slate-900' : 'bg-[#F8FAFC]'
+                }`}
+                style={{ gridTemplateColumns: `repeat(${config.size}, minmax(0, 1fr))` }}
               >
                 {mazeGrid.map((row, rIdx) =>
                   row.map((cell, cIdx) => {
                     const isPlayer = playerPos.r === rIdx && playerPos.c === cIdx;
+                    const isBot = botPos.r === rIdx && botPos.c === cIdx;
                     const dist = Math.max(
                       Math.abs(rIdx - playerPos.r),
                       Math.abs(cIdx - playerPos.c)
                     );
-                    const isVisible = dist <= 3;
+                    const isVisible = !config.fogRadius || dist <= config.fogRadius;
 
                     return (
                       <div
@@ -404,6 +509,8 @@ export default function GameplayPage() {
                         className={`rounded-[1px] ${
                           isPlayer
                             ? 'bg-primary'
+                            : isBot && isVisible
+                            ? 'bg-secondary'
                             : cell === 2
                             ? 'bg-emerald-400'
                             : !isVisible

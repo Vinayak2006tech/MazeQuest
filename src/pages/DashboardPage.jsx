@@ -20,6 +20,7 @@ export default function DashboardPage() {
   const [user, setUser] = useState(() => getAuth()?.user || null);
   const [demoOpen, setDemoOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
+  const [difficulty, setDifficulty] = useState('Medium');
 
   useEffect(() => {
     refreshCurrentUser().then((fresh) => {
@@ -106,17 +107,39 @@ export default function DashboardPage() {
               Race real players and an AI opponent through glowing mazes in real time.
             </p>
 
-            {/* Nightmare Mode Badge */}
-            <div className="mt-5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-error font-label-sm text-label-sm uppercase tracking-wider">
-                <span className="material-symbols-outlined text-[15px]">skull</span>
-                <span>NIGHTMARE MODE</span>
+            {/* Difficulty Selector Badge Row */}
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <span className="font-label-sm text-label-sm text-[#475569] uppercase tracking-wider mr-1">
+                Mode:
               </span>
+              {['Easy', 'Medium', 'Hard', 'Nightmare'].map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setDifficulty(mode)}
+                  className={`px-3 py-1 rounded-full font-label-sm text-label-sm uppercase tracking-wider border transition-colors ${
+                    difficulty === mode
+                      ? mode === 'Nightmare'
+                        ? 'bg-red-50 border-red-300 text-error'
+                        : 'bg-emerald-50 border-primary text-primary'
+                      : 'bg-white border-slate-200 text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
             </div>
 
             {/* Action Buttons */}
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Button to="/lobby" variant="primary" size="lg" icon="play_arrow" iconPosition="left">
+              <Button
+                to="/lobby"
+                state={{ difficulty }}
+                variant="primary"
+                size="lg"
+                icon="play_arrow"
+                iconPosition="left"
+              >
                 Play
               </Button>
               <Button

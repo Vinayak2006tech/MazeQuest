@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import AddFriendModal from '../components/AddFriendModal';
@@ -14,6 +14,7 @@ import { getAuth, getUserAvatar, refreshCurrentUser } from '../utils/auth';
  */
 export default function LobbyPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const roomCode = searchParams.get('room') || 'NEON-4821';
   const roomLink = `${window.location.origin}/lobby?room=${roomCode}`;
@@ -21,9 +22,11 @@ export default function LobbyPage() {
   const [user, setUser] = useState(() => getAuth()?.user || null);
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [mazeSize, setMazeSize] = useState('25x25');
+  const [mazeSize, setMazeSize] = useState('15x15');
   const [timeLimit, setTimeLimit] = useState('3 min');
-  const [botDifficulty, setBotDifficulty] = useState('Medium');
+  const [botDifficulty, setBotDifficulty] = useState(
+    location.state?.difficulty || 'Medium'
+  );
   const [bots, setBots] = useState([]); // No bots by default; user adds them via "+ Add Bot"
   const [isReady, setIsReady] = useState(true);
   const [friendsOpen, setFriendsOpen] = useState(false);
@@ -372,15 +375,17 @@ export default function LobbyPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                {['Easy', 'Medium', 'Hard'].map((diff) => (
+              <div className="grid grid-cols-4 gap-2">
+                {['Easy', 'Medium', 'Hard', 'Nightmare'].map((diff) => (
                   <button
                     key={diff}
                     type="button"
                     onClick={() => setBotDifficulty(diff)}
                     className={`py-1.5 rounded-lg border font-label-sm text-label-sm transition-all ${
                       botDifficulty === diff
-                        ? 'border-secondary bg-purple-100 text-secondary'
+                        ? diff === 'Nightmare'
+                          ? 'border-error bg-red-50 text-error'
+                          : 'border-secondary bg-purple-100 text-secondary'
                         : 'border-slate-200 bg-white text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
@@ -495,7 +500,11 @@ export default function LobbyPage() {
 
           <button
             type="button"
-            onClick={() => navigate('/game')}
+            onClick={() =>
+              navigate('/game', {
+                state: { difficulty: botDifficulty, mazeSize, timeLimit },
+              })
+            }
             className="px-6 py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-label-lg text-label-lg neon-glow-green flex items-center justify-center gap-2 transition-all duration-200"
           >
             <span className="material-symbols-outlined text-[20px]">play_arrow</span>
