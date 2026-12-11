@@ -175,13 +175,23 @@ export default function GameplayPage() {
           clearInterval(timer);
           setMatchOver(true);
           setStatusMessage('TIME EXPIRED! Sector locked down.');
+          const elapsed = config.seconds;
           recordUserMatch({
             won: false,
-            elapsedSeconds: config.seconds,
+            elapsedSeconds: elapsed,
             size: `${config.size}×${config.size}`,
           });
           setTimeout(
-            () => navigate('/result', { state: { outcome: 'loss', moves, timeLeft: 0 } }),
+            () =>
+              navigate('/result', {
+                state: {
+                  outcome: 'loss',
+                  moves,
+                  elapsedSeconds: elapsed,
+                  difficulty,
+                  mazeSize: `${config.size}×${config.size}`,
+                },
+              }),
             600
           );
           return 0;
@@ -202,15 +212,22 @@ export default function GameplayPage() {
           clearInterval(botTimer);
           setMatchOver(true);
           setStatusMessage('DEFEAT! The AI Bot escaped first!');
+          const elapsed = Math.max(1, config.seconds - secondsLeft);
           recordUserMatch({
             won: false,
-            elapsedSeconds: Math.max(1, config.seconds - secondsLeft),
+            elapsedSeconds: elapsed,
             size: `${config.size}×${config.size}`,
           });
           setTimeout(
             () =>
               navigate('/result', {
-                state: { outcome: 'loss', moves, timeLeft: secondsLeft },
+                state: {
+                  outcome: 'loss',
+                  moves,
+                  elapsedSeconds: elapsed,
+                  difficulty,
+                  mazeSize: `${config.size}×${config.size}`,
+                },
               }),
             650
           );
@@ -248,15 +265,22 @@ export default function GameplayPage() {
         if (mazeGrid[nr][nc] === 2) {
           setMatchOver(true);
           setStatusMessage('VICTORY! You escaped before the AI Bot!');
+          const elapsed = Math.max(1, config.seconds - secondsLeft);
           recordUserMatch({
             won: true,
-            elapsedSeconds: Math.max(1, config.seconds - secondsLeft),
+            elapsedSeconds: elapsed,
             size: `${config.size}×${config.size}`,
           });
           setTimeout(
             () =>
               navigate('/result', {
-                state: { outcome: 'win', moves: moves + 1, timeLeft: secondsLeft },
+                state: {
+                  outcome: 'win',
+                  moves: moves + 1,
+                  elapsedSeconds: elapsed,
+                  difficulty,
+                  mazeSize: `${config.size}×${config.size}`,
+                },
               }),
             500
           );
